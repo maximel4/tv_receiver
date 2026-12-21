@@ -1,0 +1,25 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "a850-ui",
+      "runtimeExecutable": "/home/maxime/claude/tv_receiver/.venv/bin/python",
+      "runtimeArgs": [
+        "/home/maxime/claude/tv_receiver/a850/server.py",
+        "--no-browser"
+      ],
+      "port": 8850
+    },
+    {
+      "name": "a850-ui-trace",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "A850_TRACE=/tmp/claude-1000/s/237270681682/scratchpad/srv.trace",
+        "/home/maxime/claude/tv_receiver/.venv/bin/python",
+        "/home/maxime/claude/tv_receiver/a850/server.py",
+        "--no-browser"
+      ],
+      "port": 8850
+    }
+  ]
+}

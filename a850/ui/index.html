@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A850 — TNT</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --line: #2a2f3a;
+  --text: #e6e8ec; --muted: #8b93a3; --accent: #4f9cf7;
+  --good: #3fb950; --ok: #a3c940; --warn: #e3b341; --bad: #f85149;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 20px;
+  border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .3px; }
+nav { display: flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 8px; }
+nav button { background: none; border: 0; color: var(--muted); padding: 6px 16px; border-radius: 6px;
+  font: inherit; cursor: pointer; }
+nav button.on { background: var(--panel2); color: var(--text); }
+#status { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; gap: 14px; align-items: center; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
+main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+.hidden { display: none !important; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+.muted { color: var(--muted); }
+button.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px;
+  padding: 7px 14px; font: inherit; cursor: pointer; }
+button.btn:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { filter: brightness(1.1); }
+button.danger { color: var(--bad); }
+select, input[type=number] { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 7px; padding: 6px 8px; font: inherit; }
+label.chk { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
+
+/* ---------------------------------------------------------------- installateur */
+.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; margin: 12px 0; }
+.chgrid button { background: var(--panel2); border: 1px solid var(--line); color: var(--muted);
+  border-radius: 6px; padding: 5px 0; font: 12px/1 ui-monospace, monospace; cursor: pointer; position: relative; }
+.chgrid button.sel { background: #1d3557; border-color: var(--accent); color: var(--text); }
+.chgrid button .m { position: absolute; left: 3px; right: 3px; bottom: 2px; height: 3px; border-radius: 2px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; margin-top: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.card.now { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.card .top { display: flex; align-items: baseline; gap: 8px; }
+.card .ch { font-size: 20px; font-weight: 700; }
+.card .verdict { margin-left: auto; font-weight: 600; font-size: 13px; padding: 2px 9px; border-radius: 20px; }
+.metric { display: grid; grid-template-columns: 82px 1fr 92px; gap: 8px; align-items: center; margin-top: 10px; }
+.metric .lbl { color: var(--muted); font-size: 12px; }
+.metric .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.bar { height: 10px; background: var(--panel2); border-radius: 5px; overflow: hidden; position: relative; }
+.bar i { display: block; height: 100%; border-radius: 5px; transition: width .4s; }
+.bar b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); opacity: .6; }
+.spark { width: 100%; height: 54px; margin-top: 10px; display: block; }
+.tps { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.big { display: flex; gap: 28px; align-items: flex-end; }
+.big .n { font-size: 46px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.big .u { font-size: 14px; color: var(--muted); margin-left: 4px; }
+.big .k { font-size: 12px; color: var(--muted); }
+
+/* ---------------------------------------------------------------- TV */
+.tv { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 1.1fr); gap: 16px; }
+@media (max-width: 900px) { .tv { grid-template-columns: 1fr; } }
+.list { max-height: calc(100vh - 210px); overflow: auto; }
+.chan { display: grid; grid-template-columns: 42px 1fr; gap: 10px; padding: 9px 10px; border-radius: 8px;
+  cursor: pointer; border: 1px solid transparent; }
+.chan:hover { background: var(--panel2); }
+.chan.sel { background: var(--panel2); border-color: var(--accent); }
+.chan.playing .num { background: var(--good); color: #000; }
+.chan .num { background: var(--panel2); border-radius: 6px; text-align: center; font-weight: 700;
+  font-size: 16px; padding: 6px 0; height: fit-content; }
+.chan .name { font-weight: 600; }
+.chan .name small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.chan .prog { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chan .prog b { color: var(--text); font-weight: 500; }
+.prog-bar { height: 3px; background: var(--line); border-radius: 2px; margin-top: 4px; }
+.prog-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.detail h3 { margin: 0; font-size: 22px; }
+.epg { margin-top: 14px; border-top: 1px solid var(--line); max-height: calc(100vh - 380px); overflow: auto; }
+.ev { display: grid; grid-template-columns: 54px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.ev.cur { background: linear-gradient(90deg, #1d3557 0, transparent 80%); }
+.ev .t { font-variant-numeric: tabular-nums; color: var(--muted); }
+.ev .ti { font-weight: 600; }
+.ev .tx { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.tag { display: inline-block; font-size: 11px; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 0 7px; color: var(--muted); margin-left: 6px; font-weight: 400; }
+.progress { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin: 10px 0; }
+.progress i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.log { font: 12px/1.5 ui-monospace, monospace; color: var(--muted); max-height: 140px; overflow: auto; white-space: pre-wrap; }
+.note { background: #2b2410; border: 1px solid #5c4813; color: #f0d58a; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
+input.search { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px;
+  padding: 7px 10px; font: inherit; flex: 1; min-width: 140px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📡 A850 · TNT</h1>
+  <nav>
+    <button data-mode="inst" class="on">Installateur</button>
+    <button data-mode="tv">TV</button>
+  </nav>
+  <div id="status"></div>
+</header>
+
+<main>
+<div id="alert" class="note hidden" style="margin-bottom:16px;font-size:15px;padding:12px 16px"></div>
+<!-- =========================================================== INSTALLATEUR -->
+<section id="inst">
+  <div class="panel">
+    <div class="row">
+      <h2 style="margin:0">Canaux surveillés</h2>
+      <select id="site"></select>
+      <button class="btn" id="preset">Choisir les multiplex du site</button>
+      <button class="btn" id="clear">Tout désélectionner</button>
+      <span class="muted">Durée par canal</span>
+      <input type="number" id="dwell" min="3" max="30" step="1" style="width:64px"> <span class="muted">s</span>
+      <label class="chk"><input type="checkbox" id="beep"> Bip de pointage</label>
+      <button class="btn primary" id="mon" style="margin-left:auto">Démarrer la surveillance</button>
+    </div>
+    <div class="chgrid" id="chgrid"></div>
+    <div class="muted" id="monhint" style="font-size:13px"></div>
+  </div>
+
+  <div class="panel" style="margin-top:16px" id="pointer">
+    <div class="row">
+      <h2 style="margin:0">Pointage</h2>
+      <span class="muted" id="ptitle">—</span>
+    </div>
+    <div class="big" style="margin-top:12px">
+      <div><div class="k">Niveau</div><span class="n" id="p_dbm">—</span><span class="u">dBm</span></div>
+      <div><div class="k">C/N</div><span class="n" id="p_cnr">—</span><span class="u">dB</span></div>
+      <div><div class="k">Marge</div><span class="n" id="p_margin">—</span><span class="u">dB</span></div>
+      <div><div class="k">BER</div><span class="n" id="p_ber" style="font-size:28px">—</span></div>
+      <div style="margin-left:auto"><span class="verdict" id="p_verdict" style="font-size:16px;padding:6px 14px;border-radius:20px"></span></div>
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:10px">
+      Astuce : ne surveiller qu'un seul canal pour une mise à jour continue (toutes les 2 s) pendant qu'on tourne l'antenne.
+      Marge = C/N mesuré − C/N requis pour la modulation (64-QAM 3/4 : 18,6 dB). Viser ≥ 6 dB.
+    </div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+</section>
+
+<!-- =========================================================== TV -->
+<section id="tv" class="hidden">
+  <div class="panel" id="scanpanel">
+    <div class="row">
+      <h2 style="margin:0">Recherche des chaînes</h2>
+      <select id="scanmode">
+        <option value="site">Multiplex de l'émetteur</option>
+        <option value="band">Toute la bande (C21–C48)</option>
+        <option value="full">Bande complète (C21–C69)</option>
+      </select>
+      <button class="btn primary" id="scan">Lancer la recherche</button>
+      <a class="btn" href="/playlist.m3u" style="text-decoration:none;margin-left:auto" title="Ouvrir dans VLC : zapper avec N / P">⬇ Playlist VLC (.m3u)</a>
+    </div>
+    <div id="scanprog" class="hidden">
+      <div class="progress"><i id="scanbar" style="width:0"></i></div>
+      <div class="log" id="scanlog"></div>
+    </div>
+  </div>
+
+  <div class="tv" style="margin-top:16px">
+    <div class="panel">
+      <div class="row" style="margin-bottom:8px">
+        <input class="search" id="filter" placeholder="Filtrer les chaînes ou les programmes…">
+        <label class="chk muted"><input type="checkbox" id="radio"> radios</label>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+    <div class="panel detail" id="detail">
+      <div class="muted">Choisir une chaîne dans la liste.</div>
+    </div>
+  </div>
+  <div class="muted" style="margin-top:10px;font-size:12px">
+    Clavier : <kbd>↑</kbd> <kbd>↓</kbd> choisir · <kbd>Entrée</kbd> regarder · <kbd>+</kbd> <kbd>−</kbd> chaîne suivante / précédente en lecture · <kbd>Échap</kbd> arrêter.
+    Une seule chaîne à la fois (ou plusieurs du même multiplex) : la clé n'a qu'un tuner.
+  </div>
+</section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const api = (p, body) => fetch(p, body === undefined ? {} : {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+}).then(r => r.json());
+const mhz = ch => 306 + 8 * ch;
+const fmt1 = v => v == null ? "—" : v.toFixed(1).replace(".", ",");
+const hm = t => new Date(t * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+let S = null, CH = [], sel = new Set(), selSid = null, mode = localStorage.mode || "inst";
+let selectionDirty = false;
+
+/* ---------------------------------------------------------------- navigation */
+function setMode(m) {
+  mode = m; localStorage.mode = m;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  $("#inst").classList.toggle("hidden", m !== "inst");
+  $("#tv").classList.toggle("hidden", m !== "tv");
+  if (m === "tv") loadChannels();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+/* ---------------------------------------------------------------- qualité */
+function verdict(m) {
+  if (!m) return ["—", "var(--muted)"];
+  if (!m.signal) return ["Aucun signal", "var(--bad)"];
+  if (!m.lock) return ["Porteuse seule", "var(--bad)"];
+  if (m.margin == null) return ["Verrouillé", "var(--ok)"];
+  if (m.margin >= 6) return ["Excellent", "var(--good)"];
+  if (m.margin >= 3) return ["Bon", "var(--ok)"];
+  if (m.margin >= 0) return ["Limite", "var(--warn)"];
+  return ["Insuffisant", "var(--bad)"];
+}
+const colorOf = (v, lo, hi) => v == null ? "var(--muted)" : v >= hi ? "var(--good)" : v >= lo ? "var(--warn)" : "var(--bad)";
+const pct = (v, lo, hi) => v == null ? 0 : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+function berTxt(b) { return b == null ? "—" : b === 0 ? "0" : b.toExponential(1).replace(".", ",").replace("e", "·10^"); }
+function metric(lbl, v, lo, hi, txt, colLo, colHi, mark) {
+  const p = pct(v, lo, hi);
+  return `<div class="metric"><span class="lbl">${lbl}</span>
+    <div class="bar"><i style="width:${p}%;background:${colorOf(v, colLo, colHi)}"></i>
+    ${mark != null ? `<b style="left:${pct(mark, lo, hi)}%"></b>` : ""}</div>
+    <span class="val">${txt}</span></div>`;
+}
+
+/* ---------------------------------------------------------------- installateur */
+function siteMux() { const s = S?.sites?.[$("#site").value]; return s ? s.mux : {}; }
+function buildGrid() {
+  const g = $("#chgrid"); g.innerHTML = "";
+  const mux = siteMux();
+  for (let ch = 21; ch <= 69; ch++) {
+    const b = document.createElement("button");
+    b.dataset.ch = ch;
+    b.title = `C${ch} — ${mhz(ch)} MHz${mux[ch] ? " — " + mux[ch] : ""}`;
+    b.innerHTML = `${ch}${mux[ch] ? "<sup style='color:var(--accent)'>•</sup>" : ""}<span class="m"></span>`;
+    b.onclick = () => { sel.has(ch) ? sel.delete(ch) : sel.add(ch); selectionDirty = true; paintGrid(); pushMonitor(); };
+    g.appendChild(b);
+  }
+  paintGrid();
+}
+function paintGrid() {
+  document.querySelectorAll("#chgrid button").forEach(b => {
+    const ch = +b.dataset.ch, m = S?.monitor?.measures?.[ch];
+    b.classList.toggle("sel", sel.has(ch));
+    b.querySelector(".m").style.background = m ? verdict(m)[1] : "transparent";
+  });
+  const n = sel.size;
+  $("#monhint").textContent = n === 0 ? "Cliquer sur les canaux à surveiller (• = multiplex de l'émetteur)."
+    : `${n} ${n > 1 ? "canaux" : "canal"} : ${[...sel].sort((a, b) => a - b).map(c => "C" + c).join(", ")}` +
+      (n > 1 ? ` — un tour complet ≈ ${Math.round(n * ((+$("#dwell").value || S?.monitor?.dwell || 6) + 2.5))} s` : " — mesure continue");
+}
+let pushT = null;
+function pushMonitor() {
+  clearTimeout(pushT);
+  pushT = setTimeout(() => api("/api/monitor", { channels: [...sel], dwell: +$("#dwell").value })
+    .then(() => { selectionDirty = false; }), 250);
+  localStorage.sel = JSON.stringify([...sel]);
+}
+$("#preset").onclick = () => { sel = new Set(Object.keys(siteMux()).map(Number)); selectionDirty = true; paintGrid(); pushMonitor(); };
+$("#clear").onclick = () => { sel.clear(); selectionDirty = true; paintGrid(); pushMonitor(); };
+$("#dwell").onchange = pushMonitor;
+$("#mon").onclick = () => api("/api/monitor", { on: !S.monitor.on, channels: [...sel], dwell: +$("#dwell").value }).then(poll);
+
+function spark(hist) {
+  if (!hist || hist.length < 2) return `<svg class="spark"></svg>`;
+  const W = 300, H = 54, t0 = hist[0][0], t1 = hist[hist.length - 1][0] || t0 + 1;
+  const x = t => ((t - t0) / Math.max(1, t1 - t0)) * W;
+  const line = (idx, lo, hi) => hist.filter(h => h[idx] != null)
+    .map((h, i) => `${i ? "L" : "M"}${x(h[0]).toFixed(1)},${(H - 4 - pct(h[idx], lo, hi) / 100 * (H - 8)).toFixed(1)}`).join("");
+  const nolock = hist.filter(h => !h[3]).map(h => `<rect x="${x(h[0]) - 1}" y="0" width="3" height="${H}" fill="var(--bad)" opacity=".25"/>`).join("");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${nolock}
+    <path d="${line(1, -90, -20)}" fill="none" stroke="var(--muted)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <path d="${line(2, 0, 35)}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function renderInst() {
+  const mon = S.monitor, mux = siteMux();
+  $("#mon").textContent = mon.on ? "Arrêter la surveillance" : "Démarrer la surveillance";
+  $("#mon").classList.toggle("primary", !mon.on);
+  $("#mon").classList.toggle("danger", mon.on);
+  if (!selectionDirty && mon.channels.join() !== [...sel].sort((a, b) => a - b).join()) {
+    sel = new Set(mon.channels); paintGrid();
+  } else paintGrid();
+  if (document.activeElement !== $("#dwell")) $("#dwell").value = mon.dwell;
+
+  // pointage : le canal en cours de mesure (ou le dernier mesuré)
+  const cur = mon.measuring ?? (S.stream.ch);
+  const m = cur != null ? mon.measures[cur] : null;
+  $("#ptitle").textContent = m ? `C${cur} — ${mhz(cur)} MHz ${mux[cur] ? "(" + mux[cur] + ")" : ""}` +
+    (S.activity === "flux" ? " — en lecture" : "") : (mon.on ? "en attente de mesure…" : "surveillance arrêtée");
+  $("#p_dbm").textContent = fmt1(m?.dbm);
+  $("#p_cnr").textContent = fmt1(m?.cnr);
+  $("#p_margin").textContent = m?.margin == null ? "—" : (m.margin >= 0 ? "+" : "") + fmt1(m.margin);
+  $("#p_margin").style.color = m?.margin == null ? "" : verdict(m)[1];
+  $("#p_ber").textContent = berTxt(m?.ber);
+  const [vt, vc] = verdict(m);
+  $("#p_verdict").textContent = vt; $("#p_verdict").style.background = vc; $("#p_verdict").style.color = "#000";
+  beep(m);
+
+  // cartes
+  const chs = [...new Set([...mon.channels])].sort((a, b) => a - b);
+  $("#cards").innerHTML = chs.map(ch => {
+    const m = mon.measures[ch], [vt, vc] = verdict(m), t = m?.tps;
+    const age = m ? Math.round(Date.now() / 1000 - m.t) : null;
+    return `<div class="card ${ch === cur ? "now" : ""}">
+      <div class="top"><span class="ch">C${ch}</span><span class="muted">${mhz(ch)} MHz ${mux[ch] ? "· " + mux[ch] : ""}</span>
+        <span class="verdict" style="background:${vc};color:#000">${vt}</span></div>
+      ${metric("Niveau", m?.dbm, -90, -20, m?.dbm == null ? "—" : fmt1(m.dbm) + " dBm", -75, -65)}
+      ${metric("C/N", m?.cnr, 0, 35, m?.cnr == null ? "—" : fmt1(m.cnr) + " dB",
+               (m?.cn_required ?? 18.6), (m?.cn_required ?? 18.6) + 6, m?.cn_required)}
+      ${metric("Marge", m?.margin, -6, 18, m?.margin == null ? "—" : (m.margin >= 0 ? "+" : "") + fmt1(m.margin) + " dB", 0, 6)}
+      <div class="metric"><span class="lbl">BER</span><span class="muted" style="font-size:12px">${m?.ucb_total ? m.ucb_total + " paquets perdus" : ""}</span><span class="val">${berTxt(m?.ber)}</span></div>
+      ${spark(mon.history[ch])}
+      <div class="tps">${t ? `${t.mode} · ${t.modulation} · FEC ${t.fec_hp} · garde ${t.garde}` : "TPS —"}
+        ${age != null ? ` · mesuré il y a ${age} s` : ""}
+        <span style="float:right"><span style="color:var(--accent)">━</span> C/N <span style="color:var(--muted)">━</span> niveau</span></div>
+    </div>`;
+  }).join("") || "";
+}
+
+/* bip : plus la marge est grande, plus le son est aigu et rapide */
+let actx = null, lastBeep = 0;
+function beep(m) {
+  if (!$("#beep").checked || !m) return;
+  const now = performance.now();
+  const q = m.lock ? (m.margin ?? (m.cnr ?? 0) - 18.6) : -10;
+  const period = m.lock ? Math.max(150, 900 - q * 60) : 1500;
+  if (now - lastBeep < period) return;
+  lastBeep = now;
+  actx = actx || new AudioContext();
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = m.lock ? 400 + Math.max(0, q) * 60 : 180;
+  g.gain.setValueAtTime(0.15, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.12);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.13);
+}
+
+/* ---------------------------------------------------------------- TV */
+async function loadChannels() { CH = await api("/api/channels"); renderList(); if (selSid != null) renderDetail(); }
+
+function visible() {
+  const f = $("#filter").value.trim().toLowerCase(), radio = $("#radio").checked;
+  return CH.filter(c => (radio || !c.radio) &&
+    (!f || c.name.toLowerCase().includes(f) || (c.now?.title || "").toLowerCase().includes(f)
+         || (c.next?.title || "").toLowerCase().includes(f) || String(c.lcn) === f));
+}
+function progressOf(ev) {
+  if (!ev?.start) return 0;
+  return Math.max(0, Math.min(100, (Date.now() / 1000 - ev.start) / ev.duration * 100));
+}
+function renderList() {
+  const L = $("#list"), v = visible(), playing = S?.stream?.sids || [];
+  if (!CH.length) {
+    L.innerHTML = `<div class="muted" style="padding:20px">Aucune chaîne connue : lancer une recherche.</div>`;
+    return;
+  }
+  L.innerHTML = v.map(c => `<div class="chan ${c.sid === selSid ? "sel" : ""} ${playing.includes(c.sid) ? "playing" : ""}" data-sid="${c.sid}">
+      <div class="num">${c.lcn ?? "·"}</div>
+      <div style="min-width:0">
+        <div class="name">${esc(c.name)}<small>C${c.channel}${c.type === 0x19 || c.type === 0x1f ? " · HD" : ""}</small></div>
+        <div class="prog">${c.now ? `<b>${hm(c.now.start)}</b> ${esc(c.now.title)}` : "<i>programme inconnu</i>"}</div>
+        ${c.now ? `<div class="prog-bar"><i style="width:${progressOf(c.now)}%"></i></div>` : ""}
+        <div class="prog">${c.next ? `${hm(c.next.start)} ${esc(c.next.title)}` : ""}</div>
+      </div></div>`).join("") || `<div class="muted" style="padding:20px">Aucun résultat.</div>`;
+  L.querySelectorAll(".chan").forEach(d => {
+    d.onclick = () => select(+d.dataset.sid);
+    d.ondblclick = () => play(+d.dataset.sid);
+  });
+}
+function select(sid, scroll) {
+  selSid = sid; renderList(); renderDetail();
+  if (scroll) document.querySelector(`.chan[data-sid="${sid}"]`)?.scrollIntoView({ block: "nearest" });
+}
+async function renderDetail() {
+  const c = CH.find(x => x.sid === selSid), D = $("#detail");
+  if (!c) { D.innerHTML = `<div class="muted">Choisir une chaîne dans la liste.</div>`; return; }
+  const players = S?.players || [];
+  const playing = (S?.stream?.sids || []).includes(c.sid);
+  const opts = players.map(p => `<option ${p === (localStorage.player || players[0]) ? "selected" : ""}>${p}</option>`).join("");
+  D.innerHTML = `
+    <div class="row"><div class="num" style="font-size:22px;font-weight:700;background:var(--panel2);border-radius:8px;padding:4px 12px">${c.lcn ?? "·"}</div>
+      <div><h3>${esc(c.name)}</h3><div class="muted">${esc(c.provider || "")} · C${c.channel} (${mhz(c.channel)} MHz) · service ${c.sid}</div></div></div>
+    <div class="row" style="margin-top:14px">
+      ${players.length ? `<button class="btn primary" id="play">▶ ${playing ? "En lecture" : "Regarder"}</button>
+        <select id="player" title="Lecteur">${opts}</select>` : ""}
+      ${playing ? `<button class="btn danger" id="stop">■ Arrêter</button>` : ""}
+      <button class="btn" id="copy" title="${esc(c.url)}">Copier l'URL du flux</button>
+    </div>
+    ${!players.includes("vlc") ? `<div class="note" style="margin-top:12px">VLC n'est pas installé — <code>sudo apt install vlc</code>.
+      ${players.length ? `En attendant : ${players.join(", ")}.` : ""} L'URL du flux s'ouvre aussi dans VLC sur un autre appareil (serveur lancé avec <code>--host 0.0.0.0</code>).</div>` : ""}
+    <div class="muted" style="font-size:12px;margin-top:10px">${(c.streams || []).map(esc).join(" · ")}</div>
+    <div class="epg" id="epg"><div class="muted" style="padding:10px 0">Guide…</div></div>`;
+  $("#play") && ($("#play").onclick = () => play(c.sid));
+  $("#stop") && ($("#stop").onclick = stop);
+  $("#player") && ($("#player").onchange = e => localStorage.player = e.target.value);
+  $("#copy").onclick = () => navigator.clipboard?.writeText(c.url).then(() => $("#copy").textContent = "Copié ✓");
+  const evs = await api(`/api/epg/${c.sid}`);
+  const now = Date.now() / 1000;
+  const E = $("#epg"); if (!E) return;
+  const lst = evs.filter(e => e.start && e.start + e.duration > now);
+  E.innerHTML = lst.length ? lst.map(e => {
+    const cur = e.start <= now;
+    return `<div class="ev ${cur ? "cur" : ""}"><div class="t">${hm(e.start)}</div><div>
+      <div class="ti">${esc(e.title)}${e.genre ? `<span class="tag">${esc(e.genre)}</span>` : ""}<span class="tag">${Math.round(e.duration / 60)} min</span></div>
+      ${cur ? `<div class="prog-bar" style="max-width:240px"><i style="width:${progressOf(e)}%"></i></div>` : ""}
+      ${e.text ? `<div class="tx">${esc(e.text)}</div>` : ""}</div></div>`;
+  }).join("") : `<div class="muted" style="padding:10px 0">Pas de guide pour cette chaîne (il se remplit pendant la recherche et la lecture des chaînes du multiplex).</div>`;
+}
+async function play(sid) {
+  select(sid, true);
+  const r = await api("/api/play", { sid, player: $("#player")?.value || localStorage.player });
+  if (!r.ok) alert(r.error);
+  setTimeout(poll, 600);
+}
+async function stop() { await api("/api/stop", {}); setTimeout(poll, 300); }
+function zap(d) {
+  const v = visible(); if (!v.length) return;
+  const i = Math.max(0, v.findIndex(c => c.sid === selSid));
+  select(v[(i + d + v.length) % v.length].sid, true);
+}
+document.addEventListener("keydown", e => {
+  if (mode !== "tv" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowDown") { zap(1); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { zap(-1); e.preventDefault(); }
+  else if (e.key === "Enter" && selSid != null) play(selSid);
+  else if (e.key === "+" || e.key === "PageDown") { zap(1); play(selSid); e.preventDefault(); }
+  else if (e.key === "-" || e.key === "PageUp") { zap(-1); play(selSid); e.preventDefault(); }
+  else if (e.key === "Escape") stop();
+});
+$("#filter").oninput = renderList;
+$("#radio").onchange = renderList;
+$("#scan").onclick = () => {
+  const m = $("#scanmode").value;
+  api("/api/scan", m === "site" ? { site: $("#site").value } : { from: 21, to: m === "full" ? 69 : 48 }).then(poll);
+};
+let wasScanning = false;
+function renderScan() {
+  const sc = S.scan;
+  $("#scanprog").classList.toggle("hidden", !sc.running && !sc.log.length);
+  $("#scan").disabled = sc.running;
+  $("#scan").textContent = sc.running ? `Recherche… C${sc.current ?? ""}` : "Lancer la recherche";
+  $("#scanbar").style.width = (sc.total ? sc.done / sc.total * 100 : 0) + "%";
+  $("#scanlog").textContent = sc.log.join("\n");
+  if (wasScanning && !sc.running) loadChannels();
+  wasScanning = sc.running;
+}
+
+/* ---------------------------------------------------------------- état */
+function renderStatus() {
+  const d = S.device, st = S.stream;
+  $("#alert").classList.toggle("hidden", !d.error);
+  $("#alert").textContent = d.error ? "⚠ " + d.error + " — la page reprendra toute seule." : "";
+  const col = !d.ok ? "var(--bad)" : S.activity === "flux" ? "var(--good)" : S.activity === "repos" ? "var(--muted)" : "var(--accent)";
+  let act = { flux: "lecture", scan: "recherche", surveillance: "surveillance", repos: "au repos" }[S.activity];
+  if (st.ch != null) {
+    const names = st.sids.map(s => CH.find(c => c.sid === s)?.name || s).join(", ");
+    act += ` · C${st.ch} ${names}${st.rate ? " · " + st.rate.toFixed(1).replace(".", ",") + " Mbit/s" : ""}`;
+  } else if (st.want != null) act = `réglage C${st.want}…`;
+  $("#status").innerHTML = `<span><span class="dot" style="background:${col}"></span>${d.ok ? "Clé A850" : esc(d.error || "clé en cours d'ouverture…")}</span>
+    <span>${esc(act)}</span>${st.error ? `<span style="color:var(--bad)">${esc(st.error)}</span>` : ""}`;
+}
+
+let lastPlaying = "";
+async function poll() {
+  try { S = await api("/api/state"); } catch { $("#status").innerHTML = `<span style="color:var(--bad)">serveur arrêté</span>`; return; }
+  if (!$("#site").options.length) {
+    $("#site").innerHTML = Object.entries(S.sites).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("");
+    buildGrid();
+  }
+  renderStatus();
+  if (mode === "inst") renderInst();
+  renderScan();
+  const p = S.stream.sids.join();
+  if (mode === "tv" && p !== lastPlaying) { renderList(); renderDetail(); }
+  lastPlaying = p;
+}
+setMode(mode);
+poll();
+setInterval(poll, 1000);
+setInterval(() => mode === "tv" && loadChannels(), 30000);
+</script>
+</body>
+</html>

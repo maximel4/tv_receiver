@@ -1,0 +1,407 @@
+[
+ {
+  "name": "TF1",
+  "sid": 1537,
+  "channel": 36,
+  "type": 25,
+  "provider": "SMR6",
+  "lcn": 1,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "France 2",
+  "sid": 257,
+  "channel": 26,
+  "type": 1,
+  "provider": "GR1 B",
+  "lcn": 2,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "E-AC-3 qad",
+   "E-AC-3 qaa",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "F3 Pays de la Loire",
+  "sid": 281,
+  "channel": 26,
+  "type": 1,
+  "provider": "FTV",
+  "lcn": 3,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "MPEG-1 audio fre",
+   "MPEG-1 audio qad",
+   "MPEG-1 audio qaa",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "France 4",
+  "sid": 260,
+  "channel": 26,
+  "type": 1,
+  "provider": "GR1 B",
+  "lcn": 4,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "E-AC-3 qad",
+   "E-AC-3 qaa",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "France 5",
+  "sid": 1045,
+  "channel": 46,
+  "type": 25,
+  "provider": "MULTI 4",
+  "mux": "R4",
+  "lcn": 5
+ },
+ {
+  "name": "M6",
+  "sid": 1025,
+  "channel": 46,
+  "type": 25,
+  "provider": "MULTI 4",
+  "mux": "R4",
+  "lcn": 6
+ },
+ {
+  "name": "Arte",
+  "sid": 1031,
+  "channel": 46,
+  "type": 25,
+  "provider": "MULTI 4",
+  "mux": "R4",
+  "lcn": 7
+ },
+ {
+  "name": "LCP",
+  "sid": 1545,
+  "channel": 36,
+  "type": 25,
+  "provider": "SMR6",
+  "lcn": 8,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "W9",
+  "sid": 1026,
+  "channel": 46,
+  "type": 25,
+  "provider": "MULTI 4",
+  "mux": "R4",
+  "lcn": 9
+ },
+ {
+  "name": "TMC",
+  "sid": 1542,
+  "channel": 36,
+  "type": 25,
+  "provider": "SMR6",
+  "lcn": 10,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "TFX",
+  "sid": 1544,
+  "channel": 36,
+  "type": 25,
+  "provider": "SMR6",
+  "lcn": 11,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "Gulli",
+  "sid": 518,
+  "channel": 27,
+  "type": 25,
+  "provider": "NTN",
+  "lcn": 12,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "BFM TV",
+  "sid": 515,
+  "channel": 27,
+  "type": 25,
+  "provider": "NTN",
+  "lcn": 13,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "E-AC-3 qad",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "CNEWS",
+  "sid": 516,
+  "channel": 27,
+  "type": 25,
+  "provider": "NTN",
+  "lcn": 14,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "0x05"
+  ]
+ },
+ {
+  "name": "LCI",
+  "sid": 1546,
+  "channel": 36,
+  "type": 25,
+  "provider": "SMR6",
+  "lcn": 15,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "franceinfo:",
+  "sid": 262,
+  "channel": 26,
+  "type": 1,
+  "provider": "GR1 B",
+  "lcn": 16,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "CSTAR",
+  "sid": 517,
+  "channel": 27,
+  "type": 25,
+  "provider": "NTN",
+  "lcn": 17,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra",
+   "0x05"
+  ]
+ },
+ {
+  "name": "T18",
+  "sid": 519,
+  "channel": 27,
+  "type": 25,
+  "provider": "NTN",
+  "lcn": 18,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "NOVO19",
+  "sid": 520,
+  "channel": 27,
+  "type": 25,
+  "provider": "NTN",
+  "lcn": 19,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fre",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "TF1 Séries Films",
+  "sid": 2561,
+  "channel": 35,
+  "type": 25,
+  "provider": "MHD7",
+  "lcn": 20,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "L'Equipe",
+  "sid": 2562,
+  "channel": 35,
+  "type": 25,
+  "provider": "MHD7",
+  "lcn": 21,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "E-AC-3 qad",
+   "E-AC-3 qaa",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "6ter",
+  "sid": 1046,
+  "channel": 46,
+  "type": 25,
+  "provider": "MULTI 4",
+  "mux": "R4",
+  "lcn": 22
+ },
+ {
+  "name": "RMC STORY",
+  "sid": 2565,
+  "channel": 35,
+  "type": 25,
+  "provider": "MHD7",
+  "lcn": 23,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "RMC Découverte",
+  "sid": 2564,
+  "channel": 35,
+  "type": 25,
+  "provider": "MHD7",
+  "lcn": 24,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "RMC LIFE",
+  "sid": 2563,
+  "channel": 35,
+  "type": 25,
+  "provider": "MHD7",
+  "lcn": 25,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "E-AC-3 fra",
+   "E-AC-3 qaa",
+   "E-AC-3 qad",
+   "sous-titres fra",
+   "sous-titres fra"
+  ]
+ },
+ {
+  "name": "PARIS PREMIERE",
+  "sid": 1050,
+  "channel": 46,
+  "type": 22,
+  "provider": "MULTI 4",
+  "mux": "R4",
+  "lcn": 26
+ },
+ {
+  "name": "Le Mans TV Sarthe",
+  "sid": 371,
+  "channel": 26,
+  "type": 1,
+  "provider": "Le Mans TV Sarthe",
+  "lcn": 33,
+  "radio": false,
+  "streams": [
+   "H.264",
+   "MPEG-1 audio fre"
+  ]
+ },
+ {
+  "name": "Arte.Tv",
+  "sid": 1047,
+  "channel": 46,
+  "type": 25,
+  "provider": "MULTI 4",
+  "mux": "R4",
+  "lcn": 77
+ }
+]
