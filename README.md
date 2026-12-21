@@ -120,6 +120,49 @@ python server.py                   # depuis a850/ ; ouvre http://127.0.0.1:8850/
 - Un seul tuner : la lecture passe avant la surveillance, qui reprend ensuite.
   Plusieurs chaînes du même multiplex peuvent être lues en même temps.
 
+## Android (`android/`)
+
+Appli autonome, **sans root** : la clé se branche en USB-OTG (adaptateur USB-C/micro-USB
+→ USB-A, téléphone avec « USB host »). Même pilote, même interface que sur PC :
+
+- pilote porté en Kotlin (`driver/`, `tuner/`), USB par l'API Android USB Host :
+  `bulkTransfer` pour les commandes, `UsbRequest.queue` (16 requêtes en vol) pour le flux TS ;
+  firmware 4.95 chargé à froid depuis l'APK (même fichier que `a850/firmware/4.95.0.0/`) ;
+- même récepteur (`Receiver.kt` ← `receiver.py`), même serveur local sur
+  `127.0.0.1:8850` (`WebServer.kt` ← `server.py`) et **même page** (`a850/ui/index.html`,
+  affichée dans une WebView) : modes Installateur et TV identiques ;
+- lecture par **libVLC** intégré (H.264 + E-AC-3) : toucher (ou glisser depuis le bord
+  gauche, touche ←) ouvre le **volet des chaînes** avec le programme en cours ; glisser vers
+  le haut / bas (↑ ↓, CH+ / CH−) zappe ; en haut à droite, l'état de la lecture (réglage,
+  chargement, débit et marge, erreur) ; en bas, la chaîne, le programme et le suivant ;
+- clé branchée → Android propose d'ouvrir l'appli (et donne l'accès USB) ; sinon l'appli
+  demande l'autorisation. Démod figé détecté comme sur PC : rebrancher la clé.
+
+Compilation (JDK 17+ ; celui d'Android Studio convient, SDK dans `local.properties`) :
+
+```bash
+cd android && ./gradlew assembleDebug        # -> app/build/outputs/apk/debug/app-debug.apk (ARM, ~95 Mo)
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Le port USB du téléphone étant pris par la clé, déboguer en **ADB sans fil**
+(Options pour les développeurs → Débogage sans fil, puis `adb pair` / `adb connect`) ;
+journal : `adb logcat -s A850`.
+
+**Exactitude du port** — tests JVM (`./gradlew testDebugUnitTest`) :
+- `GoldenTest` : le pilote Kotlin envoie **exactement les mêmes paquets USB** que le
+  pilote Python (validé sur la clé), contre une fausse clé déterministe : ouverture,
+  réglages 514 / 522 / 858 MHz, statut, flux ; et les registres du tuner pour les 49
+  canaux × 3 largeurs de bande. Références : `python3 tools/golden_a850.py` ;
+- `MpegTsTest` : sur des captures réelles (non versionnées) la lecture des tables
+  (chaînes, numéros, guide, filtre) est identique à `mpegts.py` :
+  `python3 tools/golden_mpegts.py x.ts > x.ts.golden`, puis
+  `./gradlew testDebugUnitTest -Ptnt.captures=<dossier des .ts et .ts.golden>`.
+
+Le calcul des registres du tuner (`tuner/Mxl5005sGen.kt`) est **généré** depuis
+`a850/mxl5005s_gen.py` (`python3 tools/py2kt_mxl5005s.py`), les tables du démod
+(`driver/Af9013Tables.kt`) depuis `af9013_tables.py` (`tools/py2kt_af9013_tables.py`).
+
 ## Utilisation (depuis `a850/`)
 
 ```bash
@@ -164,7 +207,8 @@ Repères (TNT française : 64-QAM, FEC 3/4) : C/N requis 18,6 dB, viser ≥ 24,6
 - `a850/server.py` (HTTP, API, flux) + `a850/receiver.py` (pilotage de la clé) + `a850/ui/index.html`
 - `a850/channels.json`, `a850/epg.json` — chaînes trouvées et guide (générés, propres au lieu de réception)
 - `a850/probe.py` (descripteurs, EEPROM -> eeprom.bin), `a850/eeprom.py` (décodage), `a850/load_fw.py`
-- `tools/` — générateurs à partir des sources Linux (`a850/reference/linux/`),
+- `android/` — appli Android (voir plus haut)
+- `tools/` — générateurs (Python et Kotlin) à partir des sources Linux (`a850/reference/linux/`),
   `decode_usbmon.py` (décodeur de traces), `capture_linux_usb.sh` et
   `test_linux_driver.sh` (comparaison avec le pilote noyau, nécessitent sudo)
 

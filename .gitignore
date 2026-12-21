@@ -230,3 +230,9 @@ a850/channels.json
 a850/epg.json
 # Réglages locaux de Claude Code (chemins propres à la machine)
 .claude/
+# Android (Gradle) : sorties de compilation et chemins locaux du SDK
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/.idea/
+*.iml
