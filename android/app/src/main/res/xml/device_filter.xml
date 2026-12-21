@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AVerMedia A850 : USB 07ca:850a (en décimal ici) -->
+<resources>
+    <usb-device vendor-id="1994" product-id="34058" />
+</resources>
