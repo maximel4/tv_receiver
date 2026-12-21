@@ -19,29 +19,9 @@ from pathlib import Path
 from a850 import A850
 from af9015 import EP_TS_IN
 from mpegts import Mux
+from tnt import (CN_REQUIRED, EPG_FILE, KEEP_TYPES, SITES, aligned, ch2hz, load_channels,
+                 merge_channels, save_channels, service_entry)
 from usb_stream import AsyncBulkReader
-
-HERE = Path(__file__).parent
-CHANNELS_FILE = HERE / "channels.json"
-EPG_FILE = HERE / "epg.json"
-
-SITES = {
-    "mans": {"name": "Le Mans-Mayet", "mux": {26: "R1", 27: "R2", 35: "R7", 36: "R6", 46: "R4"}},
-}
-
-# C/N minimal (dB) pour une réception quasi sans erreur, canal de Rice
-# (ETSI EN 300 744, tableau A.1) : (modulation, FEC) -> dB
-CN_REQUIRED = {
-    ("QPSK", "1/2"): 3.6, ("QPSK", "2/3"): 5.7, ("QPSK", "3/4"): 6.8, ("QPSK", "5/6"): 8.0, ("QPSK", "7/8"): 8.7,
-    ("16-QAM", "1/2"): 9.6, ("16-QAM", "2/3"): 11.6, ("16-QAM", "3/4"): 13.0, ("16-QAM", "5/6"): 14.4,
-    ("16-QAM", "7/8"): 15.0, ("64-QAM", "1/2"): 14.7, ("64-QAM", "2/3"): 17.1, ("64-QAM", "3/4"): 18.6,
-    ("64-QAM", "5/6"): 20.0, ("64-QAM", "7/8"): 21.0,
-}
-
-
-def ch2hz(ch: int) -> int:
-    return (306 + 8 * ch) * 1_000_000
-
 
 class DemodHung(Exception):
     """Plus aucune porteuse sur des canaux qui verrouillaient : seul un débranchement relance."""
@@ -88,7 +68,7 @@ class Receiver:
         self.scan_req: list[int] | None = None
         self.scan = {"running": False, "done": 0, "total": 0, "current": None, "log": []}
         # chaînes et guide
-        self.channels: list[dict] = self._load(CHANNELS_FILE, [])
+        self.channels: list[dict] = load_channels()
         self.epg: dict[str, dict] = self._load(EPG_FILE, {})   # sid -> {events:{id:ev}, pf:[id,id]}
         self.tuned_ch: int | None = None
         # détection du démod figé (cf. A850.MIN_AFTER_LOCK_S) et attente du rebranchement
@@ -101,13 +81,13 @@ class Receiver:
     @staticmethod
     def _load(p: Path, default):
         try:
-            return json.loads(p.read_text())
+            return json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return default
 
     def _save(self) -> None:
-        CHANNELS_FILE.write_text(json.dumps(self.channels, ensure_ascii=False, indent=1))
-        EPG_FILE.write_text(json.dumps(self.epg, ensure_ascii=False))
+        save_channels(self.channels)
+        EPG_FILE.write_text(json.dumps(self.epg, ensure_ascii=False), encoding="utf-8")
 
     def _merge_epg(self, mux: Mux) -> None:
         now = time.time()
@@ -252,7 +232,7 @@ class Receiver:
         # (niveau correct exigé : une antenne débranchée n'est pas un démod figé)
         known = time.time() - self.last_lock.get(ch, 0) < 1800 or \
             any(c["channel"] == ch for c in self.channels)
-        if not signal and known and dbm is not None and dbm > -75:
+        if not signal and known and dbm is not None and dbm > -70:
             self._dead += 1
             self.log(f"C{ch} : plus de porteuse ({self._dead}/3)")
             if self._dead >= 3:
@@ -366,6 +346,7 @@ class Receiver:
             chs, self.scan_req = self.scan_req, None
             self.scan.update(running=True, done=0, total=len(chs), current=None, log=[])
         found: dict[int, list[dict]] = {}
+        lcn: dict[int, int] = {}
         try:
             for ch in chs:
                 if self.want_ch is not None:
@@ -379,23 +360,16 @@ class Receiver:
                     self.scan["log"].append(f"C{ch} : rien" + (" (porteuse seule)" if m["signal"] else ""))
                 else:
                     mux = self._grab_tables(ch, seconds=10)
-                    svcs = []
-                    for sv in mux.services():
-                        if sv.type in (0x01, 0x02, 0x11, 0x16, 0x19, 0x1F):
-                            svcs.append({"name": sv.name, "sid": sv.sid, "channel": ch, "type": sv.type,
-                                         "provider": sv.provider, "lcn": sv.lcn,
-                                         "radio": sv.type == 0x02,
-                                         "streams": [st.describe() for st in sv.streams]})
+                    svcs = [service_entry(sv, ch) for sv in mux.services() if sv.type in KEEP_TYPES]
                     found[ch] = svcs
+                    lcn.update(mux.lcn)
                     self._merge_epg(mux)
                     self.scan["log"].append(f"C{ch} : {len(svcs)} chaînes — "
                                             + ", ".join(s["name"] for s in svcs))
                 self.scan["done"] += 1
             if found:
                 with self.lock:
-                    keep = [c for c in self.channels if c["channel"] not in found]
-                    self.channels = sorted(keep + [s for v in found.values() for s in v],
-                                           key=lambda c: (c.get("lcn") or 999, c["name"]))
+                    self.channels = merge_channels(self.channels, found, lcn)
                     self._save()
         finally:
             self.scan.update(running=False, current=None)
@@ -406,7 +380,7 @@ class Receiver:
         r = AsyncBulkReader(self.dev.b.dev, EP_TS_IN).start()
         try:
             t_end = time.time() + seconds
-            for chunk in _aligned(r, t_end):
+            for chunk in aligned(r, t_end):
                 mux.feed(chunk)
                 if mux.complete() and all(s.sid in mux.pf for s in mux.services()) \
                         and len(mux.lcn) and time.time() > t_end - seconds + 2:
@@ -477,7 +451,7 @@ class Receiver:
     def _broadcast(self, reader: AsyncBulkReader, ch: int) -> None:
         last_epg = t0 = time.time()
         total = 0
-        for chunk in _aligned(reader, float("inf")):
+        for chunk in aligned(reader):
             if self.stream_ch not in (None, ch) or self._reader is not reader:
                 break
             mux = self.stream_mux
@@ -493,24 +467,3 @@ class Receiver:
                 self._merge_epg(mux)
                 self.stream_rate = total * 8 / (now - t0) / 1e6
                 last_epg = now
-
-
-def _aligned(reader: AsyncBulkReader, stop: float):
-    """Blocs TS alignés sur 0x47 (le 1er bloc contient des paquets périmés)."""
-    pending, synced = b"", False
-    while time.time() < stop:
-        chunk = reader.get(timeout=0.5)
-        if chunk is None:
-            return
-        if not chunk:
-            continue
-        if not synced:
-            pending += chunk
-            i = next((k for k in range(len(pending) - 376)
-                      if pending[k] == pending[k + 188] == pending[k + 376] == 0x47), None)
-            if i is None:
-                pending = pending[-376:]
-                continue
-            chunk, synced = pending[i:], True
-            chunk = chunk[:len(chunk) // 188 * 188]
-        yield chunk

@@ -223,3 +223,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- tv_receiver ---
+# Données générées, propres au lieu de réception (recréées par la recherche de chaînes)
+a850/channels.json
+a850/epg.json
+# Réglages locaux de Claude Code (chemins propres à la machine)
+.claude/

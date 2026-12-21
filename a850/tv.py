@@ -16,30 +16,19 @@ Fréquence : en MHz (586) ou en canal (c35). Ctrl+C pour arrêter.
 from __future__ import annotations
 
 import argparse
-import json
-import shutil
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 from a850 import A850
-
-# Émetteurs connus : canal -> multiplex
-SITES = {
-    "mans": ("Le Mans-Mayet", {26: "R1", 27: "R2", 35: "R7", 36: "R6", 46: "R4"}),
-}
-
-
-def ch2mhz(ch: int) -> float:
-    """Canal UHF bande IV/V (Europe, 8 MHz) -> fréquence centrale."""
-    return 306 + 8 * ch
+from tnt import (CHANNELS_FILE, KEEP_TYPES, SITES, aligned, ch2mhz, find_exe, load_channels,
+                 merge_channels, save_channels, service_entry)
 
 
 def parse_freq(s: str) -> int:
     s = s.lower()
     if s.startswith("c"):
-        return int(ch2mhz(int(s[1:])) * 1e6)
+        return ch2mhz(int(s[1:])) * 1_000_000
     return int(float(s) * 1e6)
 
 
@@ -62,7 +51,7 @@ def fmt(st) -> str:
 
 def measure(dev: A850, ch: int, wait_lock: float, a_cnr_wait: float = 5.0) -> object:
     """Règle le canal, attend le verrouillage (max wait_lock s) et renvoie la mesure."""
-    dev.tune(int(ch2mhz(ch) * 1e6), 8_000_000)
+    dev.tune(ch2mhz(ch) * 1_000_000, 8_000_000)
     t_end = time.time() + wait_lock
     st = dev.status()
     while time.time() < t_end and not st.has_lock:
@@ -79,7 +68,7 @@ def measure(dev: A850, ch: int, wait_lock: float, a_cnr_wait: float = 5.0) -> ob
 
 def channels(a) -> tuple[list[int], dict[int, str]]:
     if getattr(a, "site", None):
-        name, mux = SITES[a.site]
+        name, mux = SITES[a.site]["name"], SITES[a.site]["mux"]
         print(f"Émetteur {name} : " + ", ".join(f"C{c} ({m})" for c, m in mux.items()))
         return sorted(mux), mux
     return list(range(a.ch_from, a.ch_to + 1)), {}
@@ -90,13 +79,13 @@ def cmd_scan(dev: A850, a) -> None:
     found = []
     for ch in chs:
         st = measure(dev, ch, a.dwell)
-        print(f"C{ch:2d} {ch2mhz(ch):5.0f} MHz {mux.get(ch, ''):3} {fmt(st)}", flush=True)
+        print(f"C{ch:2d} {ch2mhz(ch):5d} MHz {mux.get(ch, ''):3} {fmt(st)}", flush=True)
         if st.has_signal:
             found.append((ch, st))
     print("\nMultiplex détectés :")
     for ch, st in found:
         t = st.tps or {}
-        print(f"  C{ch} ({ch2mhz(ch):.0f} MHz) {mux.get(ch, '')} {t.get('modulation')} {t.get('mode')} "
+        print(f"  C{ch} ({ch2mhz(ch)} MHz) {mux.get(ch, '')} {t.get('modulation')} {t.get('mode')} "
               f"GI {t.get('garde')} FEC {t.get('fec_hp')}  {'verrouillé' if st.has_lock else 'TPS seul'}")
     if not found:
         print("  aucun")
@@ -145,62 +134,46 @@ def wait_lock(dev: A850, freq_hz: int, bw_hz: int = 8_000_000, timeout: float = 
 
 
 def ts_chunks(reader, stop: float):
-    """Blocs TS alignés (le 1er bloc après stream(True) contient des paquets périmés)."""
-    pending, synced = b"", False
-    while time.time() < stop:
-        chunk = reader.get()
-        if chunk is None:
-            return
-        if not chunk:
-            log("flux TS : rien reçu depuis 1 s")
-            continue
-        if not synced:
-            pending += chunk
-            i = next((k for k in range(len(pending) - 376)
-                      if pending[k] == pending[k + 188] == pending[k + 376] == 0x47), None)
-            if i is None:
-                pending = pending[-376:]
-                continue
-            chunk, synced = pending[i:], True
-            chunk = chunk[:len(chunk) // 188 * 188]
-        yield chunk
+    return aligned(reader, stop, on_idle=lambda: log("flux TS : rien reçu depuis 0,5 s"))
 
 
 # --------------------------------------------------------------------------- chaînes
-CHANNELS_FILE = Path(__file__).with_name("channels.json")
-
-
 def cmd_channels(dev: A850, a) -> None:
     """Liste les chaînes de chaque multiplex verrouillé et les mémorise (channels.json)."""
     from mpegts import Mux, SERVICE_TYPES
     chs, mux_names = channels(a)
-    found = []
+    found: dict[int, list[dict]] = {}
+    lcn: dict[int, int] = {}
     for ch in chs:
-        if not wait_lock(dev, int(ch2mhz(ch) * 1e6), timeout=a.dwell):
+        if not wait_lock(dev, ch2mhz(ch) * 1_000_000, timeout=a.dwell):
             print(f"C{ch:2d} : pas de verrouillage")
             continue
         m = Mux()
         with dev.ts_stream() as r:
             for chunk in ts_chunks(r, time.time() + 8):
                 m.feed(chunk)
-                if m.complete():
+                if m.complete() and m.lcn:
                     break
-        print(f"C{ch:2d} ({ch2mhz(ch):.0f} MHz) {mux_names.get(ch, '')}"
+        lcn.update(m.lcn)
+        print(f"C{ch:2d} ({ch2mhz(ch)} MHz) {mux_names.get(ch, '')}"
               f"{'' if m.complete() else '  (tables incomplètes)'}")
+        found[ch] = []
         for sv in m.services():
-            print(f"   {sv.sid:6d}  {sv.name:28} {SERVICE_TYPES.get(sv.type, hex(sv.type)):10} "
+            print(f"   {sv.lcn or '':>3} {sv.sid:6d}  {sv.name:28} {SERVICE_TYPES.get(sv.type, hex(sv.type)):10} "
                   + ", ".join(st.describe() for st in sv.streams))
-            found.append({"name": sv.name, "sid": sv.sid, "channel": ch, "type": sv.type,
-                          "provider": sv.provider, "mux": mux_names.get(ch, "")})
+            if sv.type in KEEP_TYPES:
+                found[ch].append(service_entry(sv, ch))
     if found:
-        CHANNELS_FILE.write_text(json.dumps(found, ensure_ascii=False, indent=1))
-        print(f"\n{len(found)} services mémorisés dans {CHANNELS_FILE.name}")
+        # même format que l'interface (server.py) : les autres multiplex sont conservés
+        lst = merge_channels(load_channels(), found, lcn)
+        save_channels(lst)
+        print(f"\n{len(lst)} chaînes mémorisées dans {CHANNELS_FILE.name}")
 
 
 def find_channel(name: str) -> dict:
-    if not CHANNELS_FILE.exists():
-        raise SystemExit("channels.json absent : lancer d'abord « tv.py channels »")
-    lst = json.loads(CHANNELS_FILE.read_text())
+    lst = load_channels()
+    if not lst:
+        raise SystemExit("aucune chaîne connue : lancer d'abord « tv.py channels » (ou la recherche de l'interface)")
     key = name.casefold()
     exact = [c for c in lst if c["name"].casefold() == key]
     part = exact or [c for c in lst if key in c["name"].casefold()]
@@ -211,8 +184,8 @@ def find_channel(name: str) -> dict:
 
 
 PLAYERS = [  # lecteur, commande (lit le TS sur l'entrée standard)
-    ("mpv", ["mpv", "--really-quiet", "--cache=yes", "--force-seekable=no", "-"]),
     ("vlc", ["vlc", "--quiet", "-"]),
+    ("mpv", ["mpv", "--really-quiet", "--cache=yes", "--force-seekable=no", "-"]),
     ("ffplay", ["ffplay", "-loglevel", "error", "-"]),
     # flags 0x613 = défaut sans sous-titres (la piste DVB-sub bloque playbin), désentrelacement gardé (1080i)
     ("gst-play-1.0", ["gst-play-1.0", "--quiet", "--flags", "0x613", "fd://0"]),
@@ -221,10 +194,11 @@ PLAYERS = [  # lecteur, commande (lit le TS sur l'entrée standard)
 
 def open_player(choice: str | None):
     for name, cmd in PLAYERS:
-        if (choice in (None, "auto") or choice == name) and shutil.which(cmd[0]):
+        exe = find_exe(cmd[0]) if choice in (None, "auto") or choice == name else None
+        if exe:
             log(f"lecteur : {name}")
-            return subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    raise SystemExit("aucun lecteur trouvé (mpv, vlc, ffplay ou gst-play-1.0) ; "
+            return subprocess.Popen([exe] + cmd[1:], stdin=subprocess.PIPE)
+    raise SystemExit("aucun lecteur trouvé (vlc, mpv, ffplay ou gst-play-1.0) ; "
                      "sinon : tv.py watch ... -o - | <lecteur> -")
 
 
@@ -238,8 +212,8 @@ def cmd_watch(dev: A850, a) -> None:
     else:
         c = find_channel(a.target)
         ch, sid, name = c["channel"], c["sid"], c["name"]
-    log(f"{name} : C{ch} ({ch2mhz(ch):.0f} MHz), service {sid}")
-    if not wait_lock(dev, int(ch2mhz(ch) * 1e6)):
+    log(f"{name} : C{ch} ({ch2mhz(ch)} MHz), service {sid}")
+    if not wait_lock(dev, ch2mhz(ch) * 1_000_000):
         raise SystemExit("pas de verrouillage")
     player = out = None
     if a.output == "-":
@@ -313,6 +287,11 @@ def cmd_record(dev: A850, a) -> None:
 
 
 def main() -> int:
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init")
@@ -337,7 +316,7 @@ def main() -> int:
     w.add_argument("target", help="nom de chaîne (« France 2 ») ou canal (c26) avec --service")
     w.add_argument("--service", type=int, help="numéro de service (sid)")
     w.add_argument("-o", "--output", help="fichier .ts, ou - pour stdout (sinon : lecteur)")
-    w.add_argument("--player", help="mpv, vlc, ffplay, gst-play-1.0 (défaut : le premier trouvé)")
+    w.add_argument("--player", help="vlc, mpv, ffplay, gst-play-1.0 (défaut : le premier trouvé)")
     w.add_argument("--seconds", type=float, default=0, help="durée (0 = sans fin)")
     a = p.parse_args()
     if getattr(a, "output", None) == "-":

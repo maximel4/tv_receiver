@@ -22,23 +22,27 @@ Pièges constatés :
 - **Ne pas** appeler `set_configuration()` ni `clear_halt()` sur une clé déjà configurée :
   l'hôte remet ses data toggles à zéro, pas le firmware 8051 → la 1re commande du
   lancement suivant est perdue (timeout). `AF9015` resynchronise au démarrage.
-- Mesure C/N : écrire 1 dans le bit 3 de 0xD2E1 lance une mesure (~0,4 s) ; juste
-  après un réglage le bit « prêt » est levé avec une valeur 0 (ignorée).
+- Mesure C/N : le démod la fait seul ; 1re valeur ~4 s après un réglage (avant, le
+  bit « prêt » de 0xD2E1 est levé avec une valeur 0, ignorée). Lecture seule, voir plus bas.
 - **Au moins 2 s entre deux réglages** (`A850.MIN_RETUNE_S`, garde partagée entre
   processus). Reprogrammer le tuner (écritures I2C) juste après le verrouillage du
   réglage précédent fige le démod : il ne verrouille plus rien alors que l'AGC voit
   les multiplex, jusqu'au débranchement (`RECONNECT_USB` ne suffit pas). Le pilote
   Linux le signale (« AF9015 firmware does not like if it gets interrupted by I2C
   adapter request on some critical phases ») ; il n'enchaîne jamais aussi vite.
-- **Et 2 s après tout verrouillage** (`A850.MIN_AFTER_LOCK_S`) : un canal qui verrouille
-  *tard*, juste à l'expiration de l'attente, puis un réglage immédiat sur le canal
-  suivant figent aussi le démod (vu en balayage). `A850.tune` relit le bit de verrou
-  (0xD507 bit 6) avant de reprogrammer le tuner. Une fois figé, même le reset 0xAEFF
-  n'est plus acquitté et la remise à zéro USB ne suffit pas : débrancher. L'interface
-  le détecte (canaux connus sans porteuse, niveau correct) et attend le rebranchement.
-- Ne jamais **écrire** dans les registres de mesure du démod (0xD2E1…) : lecture
-  seule, cadence ≤ 1 lecture / 2 s comme Linux (`AF9013.read_status` met en cache).
-- Ne pas appeler `AF9013.sleep()` (reset 0xAEFF) hors de la séquence Linux.
+- **Et 2 s après tout verrouillage** (`A850.MIN_AFTER_LOCK_S`) : `A850.tune` relit le
+  bit de verrou (0xD507 bit 6) avant de reprogrammer le tuner, au cas où un canal
+  aurait verrouillé tard, juste à l'expiration de l'attente.
+- **Blocage encore possible, cause inconnue** : vu 2 fois avec l'interface (au réglage
+  suivant une session de flux), jamais reproduit ensuite (60 sessions enchaînées, avec
+  et sans trace). Une fois figé, ni le reset 0xAEFF ni la remise à zéro USB ne le
+  relancent : débrancher. L'interface le détecte (canaux connus sans porteuse alors
+  que le niveau est bon) et rouvre la clé toute seule au rebranchement. Pour enquêter :
+  relancer avec `A850_TRACE` et noter ce qui précédait.
+- Ne jamais **écrire** dans 0xD2E1 (mesure C/N) : mort immédiate du démod. Les seules
+  écritures de mesure sont celles de Linux (fenêtre BER 0xD385 / 0xD391). Lectures
+  limitées à la cadence Linux, ≤ 1 / 2 s (`AF9013.read_status` met en cache).
+- `AF9013.sleep()` (reset 0xAEFF) n'est pas utilisé ; il était innocent, cf. sa docstring.
 
 Référence : `a850/reference/linux_usbmon.txt` = capture USB du pilote noyau
 (2 passes de dvbv5-scan, 10 réglages, tous verrouillés), lisible avec
@@ -50,32 +54,55 @@ pour le portage Android.
 Firmware : `A850_FW=4.95.0.0` ou `5.24.0.0` (sous-dossiers de `a850/firmware/`,
 source palosaari.fi) ; par défaut `a850/firmware/dvb-usb-af9015.fw` (= 5.24.0.0).
 Les deux fonctionnent ; le pilote Linux est surtout utilisé avec 4.95.0.0.
+**Si le module noyau `dvb_usb_af9015` est chargé**, c'est lui qui charge *son* firmware
+(`/lib/firmware/dvb-usb-af9015.fw`) au branchement : on démarre alors « déjà à chaud »
+et `A850_FW` est sans effet. La version réellement chargée s'affiche à l'ouverture
+(« Firmware AF9015 x.y.z.w »).
 
 ## Installation
 
+Python ≥ 3.9 ; seule dépendance : `pyusb` (+ `libusb-package` sous Windows, qui
+fournit `libusb-1.0.dll`).
+
 ### Windows
-1. Installer le pilote **WinUSB** sur « A850 DVBT » avec [Zadig](https://zadig.akeo.ie).
+1. Brancher la clé, puis avec [Zadig](https://zadig.akeo.ie) : *Options → List All
+   Devices*, choisir **« A850 DVBT »** (USB ID `07CA 850A`), pilote **WinUSB**,
+   *Replace Driver*. Pas de pilote noyau à détacher ni de firmware préchargé : notre
+   code charge le firmware à chaque branchement (`a850/firmware/`).
 2. ```powershell
    python -m venv .venv
    .\.venv\Scripts\python -m pip install -r requirements.txt
+   cd a850
+   ..\.venv\Scripts\python server.py
    ```
+3. Lecteur : [VLC](https://www.videolan.org) (trouvé dans `Program Files` même hors
+   du PATH) ou mpv. Les scripts `tools/*.sh` (comparaison avec le pilote noyau) sont
+   propres à Linux.
+
+Non testé sous Windows à ce jour : chargement du firmware à froid, lecture asynchrone
+(`usb_stream.py` passe par le backend libusb de pyusb, compatible WinUSB).
 
 ### Linux
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-# accès USB sans root
+# 1) INDISPENSABLE : accès USB sans root (sinon /dev/bus/usb/... est root:root 0664,
+#    on ne peut ni ouvrir la clé ni détacher le pilote noyau)
 echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="07ca", ATTR{idProduct}=="850a", MODE="0666"' \
   | sudo tee /etc/udev/rules.d/60-a850.rules
-# empêcher le pilote noyau de prendre la clé (sinon il est détaché à l'ouverture)
+sudo udevadm control --reload
+# 2) CONSEILLÉ : écarter le pilote noyau. Sans lui on le détache à l'ouverture, mais il
+#    a déjà chargé son propre firmware et initialisé la clé à sa façon.
 echo 'blacklist dvb_usb_af9015' | sudo tee /etc/modprobe.d/a850.conf
-sudo udevadm control --reload && sudo rmmod dvb_usb_af9015 2>/dev/null
+sudo rmmod dvb_usb_af9015 2>/dev/null
 # puis débrancher / rebrancher la clé
 ```
+Le blacklist n'empêche qu'un chargement automatique : après un `modprobe` manuel
+(`tools/test_linux_driver.sh`), refaire `sudo rmmod dvb_usb_af9015`.
 
 ## Interface (mode Installateur + mode TV)
 
 ```bash
-python server.py                   # ouvre http://127.0.0.1:8850/ (--host 0.0.0.0 pour le réseau)
+python server.py                   # depuis a850/ ; ouvre http://127.0.0.1:8850/ (--host 0.0.0.0 pour le réseau)
 ```
 
 - **Installateur** : cocher les canaux à surveiller (bouton « multiplex du site » =
@@ -84,8 +111,9 @@ python server.py                   # ouvre http://127.0.0.1:8850/ (--host 0.0.0.
   paquets perdus, historique. Un seul canal coché = mesure continue pour le pointage,
   avec un bip optionnel (plus aigu et rapide quand la marge augmente).
 - **TV** : recherche des chaînes (site ou bande complète), liste numérotée (NIT), guide
-  des programmes (EIT, en cours / suivant / grille), lecture dans VLC, mpv, ffplay ou
-  gst-play. Clavier : ↑ ↓, Entrée, + / − pour zapper, Échap.
+  des programmes (EIT, en cours / suivant / grille), lecture dans VLC (une seule
+  fenêtre, réutilisée au zapping), mpv, ffplay ou gst-play.
+  Clavier : ↑ ↓, Entrée, + / − pour zapper, Échap.
 - Chaque chaîne a son URL : `http://127.0.0.1:8850/stream/<sid>.ts` ;
   **playlist pour VLC** : `http://127.0.0.1:8850/playlist.m3u` (zapper avec N / P dans VLC,
   le serveur change de multiplex tout seul).
@@ -100,14 +128,14 @@ python tv.py scan --site mans      # multiplex du Mans-Mayet seulement
 python tv.py tune c26              # mesure continue sur un canal (Ctrl+C)
 python tv.py point                 # pointage : boucle sur les 5 multiplex
 python tv.py record c26 -o r1.ts --seconds 30   # multiplex complet (~25 Mbit/s)
-python tv.py channels                           # chaînes des 5 multiplex -> a850/channels.json
+python tv.py channels                           # chaînes des 5 multiplex -> channels.json (partagé avec l'interface)
 python tv.py watch "France 2"                   # regarde une chaîne (lecteur auto)
 python tv.py watch "tf1" -o tf1.ts --seconds 60 # enregistre une seule chaîne (~5 Mbit/s)
 python tv.py watch "Arte" -o - | mpv -          # ou vers n'importe quel lecteur
 ```
 
 `watch` ne garde que les PID de la chaîne et réécrit la PAT (`a850/mpegts.py`) ;
-nom exact ou partiel, insensible à la casse. Lecteur : mpv, vlc, ffplay, sinon
+nom exact ou partiel, insensible à la casse. Lecteur : vlc, mpv, ffplay, sinon
 `gst-play-1.0` (installé par défaut ; flags `0x613` = sans sous-titres DVB, qui
 bloquent playbin, avec désentrelacement — les chaînes HD sont en 1080i).
 Au Mans : 28 chaînes (TF1, France 2, M6, Arte, BFM TV, France 3 Pays de la Loire,
@@ -122,8 +150,8 @@ Colonnes : `LOCK` (flux MPEG décodable) / `TPS` (porteuse accrochée seulement)
 `---` ; niveau estimé en dBm ; AGC RF/FI brutes ; C/N en dB ; BER après Viterbi ;
 UCB = paquets non corrigés (> 0 = pixellisation).
 
-Repères DVB-T 64-QAM FEC 2/3–3/4 : C/N ≥ ~20 dB pour une marge correcte,
-niveau idéal entre -65 et -35 dBm.
+Repères (TNT française : 64-QAM, FEC 3/4) : C/N requis 18,6 dB, viser ≥ 24,6 dB
+(marge ≥ 6 dB, comme l'interface) ; niveau idéal entre -65 et -35 dBm.
 
 ## Fichiers
 
@@ -131,9 +159,11 @@ niveau idéal entre -65 et -35 dBm.
 - `a850/af9013.py` + `af9013_tables.py` — démodulateur
 - `a850/mxl5005s.py` + `mxl5005s_gen.py` — tuner (`_gen` est **généré**)
 - `a850/a850.py` — assemblage, `a850/tv.py` — outil en ligne de commande
+- `a850/tnt.py` — commun à tv.py et à l'interface (émetteurs, C/N requis, channels.json, lecteurs)
 - `a850/usb_stream.py` — lecture TS asynchrone ; `a850/mpegts.py` — PAT/PMT/SDT/NIT/EIT, filtre de chaîne
 - `a850/server.py` (HTTP, API, flux) + `a850/receiver.py` (pilotage de la clé) + `a850/ui/index.html`
-- `a850/channels.json`, `a850/epg.json` — chaînes trouvées et guide (générés)
+- `a850/channels.json`, `a850/epg.json` — chaînes trouvées et guide (générés, propres au lieu de réception)
+- `a850/probe.py` (descripteurs, EEPROM -> eeprom.bin), `a850/eeprom.py` (décodage), `a850/load_fw.py`
 - `tools/` — générateurs à partir des sources Linux (`a850/reference/linux/`),
   `decode_usbmon.py` (décodeur de traces), `capture_linux_usb.sh` et
   `test_linux_driver.sh` (comparaison avec le pilote noyau, nécessitent sudo)

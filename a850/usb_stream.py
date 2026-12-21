@@ -111,8 +111,9 @@ class AsyncBulkReader:
             self._lib.libusb_cancel_transfer(t)
         if self._thread:
             self._thread.join(timeout=2)
-        for t in self._xfers:
-            self._lib.libusb_free_transfer(t)
+        if self._pending == 0:          # sinon un transfert est encore chez libusb : on le laisse
+            for t in self._xfers:
+                self._lib.libusb_free_transfer(t)
         self._xfers = []
 
     def get(self, timeout: float = 1.0) -> bytes | None:

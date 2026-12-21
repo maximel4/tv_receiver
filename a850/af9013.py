@@ -130,10 +130,10 @@ class AF9013:
     def sleep(self) -> None:
         """af9013_sleep : reset du cœur OFDM puis ADC coupé.
 
-        ⚠️ NE PAS UTILISER sur l'A850 : constaté le 21/12/2026, après ce reset
-        (écriture 0xAEFF) le démod n'acquitte plus et ne verrouille plus jamais,
-        même après RECONNECT_USB ; seul un débranchement le relance. Gardé pour
-        référence (portage de Linux).
+        Non utilisé. D'abord soupçonné de figer le démod, il était innocent (le pilote
+        Linux l'appelle à chaque fermeture) : la vraie cause était le réglage trop
+        proche d'un verrouillage (cf. A850.MIN_RETUNE_S). Sur un démod déjà figé, ce
+        reset n'est pas acquitté et ne le relance pas. Gardé pour référence.
         """
         self.update_bits(0xD730, 0x01, 0x00)      # LED off
         self.update_bits(0xD417, 0x10, 0x10)      # enable reset

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import subprocess
 import sys
 import threading
@@ -23,6 +22,7 @@ from urllib.parse import urlparse
 
 from mpegts import ServiceFilter
 from receiver import Receiver
+from tnt import SITES, find_exe
 
 UI = Path(__file__).with_name("ui")
 
@@ -35,8 +35,14 @@ PLAYERS = {   # nom -> commande (URL ajoutée à la fin)
 }
 
 
-def available_players() -> list[str]:
-    return [n for n, cmd in PLAYERS.items() if shutil.which(cmd[0])]
+def available_players() -> dict[str, str]:
+    """nom -> exécutable trouvé (PATH, ou Program Files sous Windows)."""
+    found = {}
+    for n, cmd in PLAYERS.items():
+        exe = find_exe(cmd[0])
+        if exe:
+            found[n] = exe
+    return found
 
 
 class App:
@@ -53,14 +59,14 @@ class App:
     def play(self, sid: int, name: str | None) -> str:
         players = available_players()
         if not players:
-            raise RuntimeError("aucun lecteur installé (sudo apt install vlc)")
-        name = name if name in players else players[0]
+            raise RuntimeError("aucun lecteur installé (VLC : videolan.org, ou sudo apt install vlc)")
+        name = name if name in players else next(iter(players))
         with self.plock:
             # VLC (--one-instance) remplace la lecture dans la fenêtre existante ;
             # les autres lecteurs : on ferme le précédent.
             if self.player and self.player.poll() is None and not (name == "vlc" == self.player_name):
                 self.player.terminate()
-            self.player = subprocess.Popen(PLAYERS[name] + [self.url(sid)],
+            self.player = subprocess.Popen([players[name]] + PLAYERS[name][1:] + [self.url(sid)],
                                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                            stderr=subprocess.DEVNULL, start_new_session=True)
             self.player_name = name
@@ -121,7 +127,7 @@ def make_handler(app: App):
                 return self._send(200, (UI / "index.html").read_bytes(), "text/html; charset=utf-8")
             if path == "/api/state":
                 st = app.rx.state()
-                st["players"] = available_players()
+                st["players"] = list(available_players())
                 st["player"] = app.player_name if app.player and app.player.poll() is None else None
                 return self._json(st)
             if path == "/api/channels":
@@ -179,7 +185,6 @@ def make_handler(app: App):
                     return self._json({"ok": True})
                 if path == "/api/scan":
                     if b.get("site"):
-                        from receiver import SITES
                         chs = sorted(SITES[b["site"]]["mux"])
                     else:
                         chs = list(range(int(b.get("from", 21)), int(b.get("to", 48)) + 1))

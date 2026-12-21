@@ -47,7 +47,7 @@ class A850:
         # NB : ne jamais LIRE le MxL5005 en I2C « nu » : il bloque alors le bus
         # jusqu'à une coupure d'alimentation. Linux ne fait que des écritures.
         ver = self.demod.probe()
-        self.log(f"AF9013 firmware {ver}")
+        self.log(f"Firmware AF9015 {ver}")
         self.demod.init()
         self._guard_retune()                         # tuner.init() = écritures I2C tuner
         self.tuner.init()
@@ -164,7 +164,7 @@ class A850:
         return st
 
     def close(self) -> None:
-        # Pas de demod.sleep() ici (contrairement à Linux) : il plante le démod, cf. af9013.py.
+        # Pas de demod.sleep() ici (Linux le fait) : inutile en espace utilisateur, cf. af9013.py.
         try:
             self.stream(False)
         finally:
